@@ -37,8 +37,10 @@ android {
                 "proguard-rules.pro"
             )
             val hasKeystore = !System.getenv("KEYSTORE_PATH").isNullOrBlank()
-            if (hasKeystore) {
-                signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
         }
     }
