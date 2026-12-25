@@ -1,0 +1,6 @@
+FocusLoop by DigiRevLabs is a minimal, privacy-first Pomodoro timer built with pure Kotlin and Jetpack Compose.
+
+- 25/5 Classic, 50/10 Deep Work, and 15/3 Sprint presets
+- Automatic 4-loop Pomodoro cycle with long breaks
+- Local-only daily loop counter (stored strictly on-device)
+- Zero accounts, zero ads, zero trackers, zero proprietary SDKs
