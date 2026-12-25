@@ -4,3 +4,4 @@ FocusLoop by DigiRevLabs is a minimal, privacy-first Pomodoro timer built with p
 - Automatic 4-loop Pomodoro cycle with long breaks
 - Local-only daily loop counter (stored strictly on-device)
 - Zero accounts, zero ads, zero trackers, zero proprietary SDKs
+

@@ -57,3 +57,4 @@ jobs:
           files: |
             FocusLoop-*-android.apk
             FocusLoop-*-android.apk.sha256
+

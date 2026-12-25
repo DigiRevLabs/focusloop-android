@@ -1,4 +1,6 @@
-# FocusLoop for Android
+# FocusLoop for Android — by [DigiRevLabs](https://digirevlabs.com)
+
+> **Part of the [DigiRevLabs](https://digirevlabs.com) Open-Source Suite** — Explore more native apps, browser tools, and retro games at **[digirevlabs.com](https://digirevlabs.com)**.
 
 A minimal, native Kotlin + Jetpack Compose Pomodoro timer by **DigiRevLabs**.
 
@@ -18,3 +20,4 @@ gradle assembleRelease
 
 ## License
 MIT License — Copyright (c) 2026 [DigiRevLabs](https://digirevlabs.com).
+

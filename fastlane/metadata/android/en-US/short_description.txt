@@ -1,1 +1,2 @@
 Minimal offline Pomodoro timer with zero accounts, zero ads, and zero tracking.
+

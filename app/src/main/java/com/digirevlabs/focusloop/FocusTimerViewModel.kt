@@ -171,3 +171,4 @@ class FocusTimerViewModel(application: Application) : AndroidViewModel(applicati
             .apply()
     }
 }
+
