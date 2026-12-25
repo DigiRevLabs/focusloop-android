@@ -17,10 +17,10 @@ import java.time.LocalDate
 import kotlin.math.ceil
 import kotlin.math.max
 
-enum class TimerPhase(val label: String) {
-    FOCUS("FOCUS"),
-    SHORT_BREAK("BREAK"),
-    LONG_BREAK("REST")
+enum class TimerPhase(val label: String, val displayTitle: String) {
+    FOCUS("FOCUS", "Focus"),
+    SHORT_BREAK("BREAK", "Short Break"),
+    LONG_BREAK("REST", "Long Break")
 }
 
 data class TimerPreset(
@@ -51,6 +51,7 @@ data class FocusUiState(
     val preset: TimerPreset = TimerPreset.CLASSIC,
     val remainingMillis: Long = TimerPreset.CLASSIC.durationMillis(TimerPhase.FOCUS),
     val isRunning: Boolean = false,
+    val isPaused: Boolean = false,
     val completedInCycle: Int = 0,
     val todayLoops: Int = 0
 ) {
@@ -66,12 +67,19 @@ data class FocusUiState(
 }
 
 class FocusTimerViewModel(application: Application) : AndroidViewModel(application) {
-    private val prefs = application.getSharedPreferences("focusloop_prefs", Context.MODE_PRIVATE)
+    private val appContext = application.applicationContext
+    private val prefs = appContext.getSharedPreferences("focusloop_prefs", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(FocusUiState(todayLoops = loadTodayLoops()))
     val state: StateFlow<FocusUiState> = _state.asStateFlow()
 
     private var endElapsedRealtime: Long = 0L
     private var tickerJob: Job? = null
+    private var lastNotifiedSecond: String = ""
+
+    init {
+        TimerForegroundService.onTogglePauseRequested = { toggleStartPause() }
+        TimerForegroundService.onResetRequested = { reset() }
+    }
 
     fun toggleStartPause() {
         if (_state.value.isRunning) pause() else start()
@@ -81,19 +89,23 @@ class FocusTimerViewModel(application: Application) : AndroidViewModel(applicati
         val current = _state.value
         val remaining = if (current.remainingMillis <= 0L) current.totalMillis else current.remainingMillis
         endElapsedRealtime = SystemClock.elapsedRealtime() + remaining
-        _state.update { it.copy(isRunning = true, remainingMillis = remaining) }
+        _state.update { it.copy(isRunning = true, isPaused = false, remainingMillis = remaining) }
+        pushNotification(force = true)
         startTicker()
     }
 
     fun pause() {
         tickerJob?.cancel()
         val remaining = max(0L, endElapsedRealtime - SystemClock.elapsedRealtime())
-        _state.update { it.copy(isRunning = false, remainingMillis = remaining) }
+        _state.update { it.copy(isRunning = false, isPaused = true, remainingMillis = remaining) }
+        pushNotification(force = true)
     }
 
     fun reset() {
         tickerJob?.cancel()
-        _state.update { it.copy(isRunning = false, remainingMillis = it.totalMillis) }
+        _state.update { it.copy(isRunning = false, isPaused = false, remainingMillis = it.totalMillis) }
+        lastNotifiedSecond = ""
+        runCatching { TimerForegroundService.stop(appContext) }
     }
 
     fun skip() {
@@ -108,24 +120,44 @@ class FocusTimerViewModel(application: Application) : AndroidViewModel(applicati
                 preset = preset,
                 phase = TimerPhase.FOCUS,
                 isRunning = false,
+                isPaused = false,
                 remainingMillis = preset.durationMillis(TimerPhase.FOCUS)
             )
         }
+        lastNotifiedSecond = ""
+        runCatching { TimerForegroundService.stop(appContext) }
     }
 
     private fun startTicker() {
         tickerJob?.cancel()
         tickerJob = viewModelScope.launch {
             while (isActive) {
-                delay(200L)
+                delay(250L)
                 val remaining = endElapsedRealtime - SystemClock.elapsedRealtime()
                 if (remaining <= 0L) {
                     advancePhase(completedNaturally = true)
                     break
                 } else {
                     _state.update { it.copy(remainingMillis = remaining) }
+                    pushNotification(force = false)
                 }
             }
+        }
+    }
+
+    private fun pushNotification(force: Boolean) {
+        val s = _state.value
+        val formatted = s.formattedTime
+        if (!force && formatted == lastNotifiedSecond) return
+        lastNotifiedSecond = formatted
+        runCatching {
+            TimerForegroundService.update(
+                context = appContext,
+                phaseLabel = s.phase.displayTitle,
+                formattedTime = formatted,
+                progressPercent = (s.progress * 100f).toInt(),
+                isRunning = s.isRunning
+            )
         }
     }
 
@@ -151,11 +183,14 @@ class FocusTimerViewModel(application: Application) : AndroidViewModel(applicati
             current.copy(
                 phase = nextPhase,
                 isRunning = false,
+                isPaused = false,
                 completedInCycle = cycle,
                 todayLoops = loops,
                 remainingMillis = current.preset.durationMillis(nextPhase)
             )
         }
+        lastNotifiedSecond = ""
+        runCatching { TimerForegroundService.stop(appContext) }
     }
 
     private fun loadTodayLoops(): Int {
@@ -170,5 +205,10 @@ class FocusTimerViewModel(application: Application) : AndroidViewModel(applicati
             .putInt("loops", loops)
             .apply()
     }
-}
 
+    override fun onCleared() {
+        TimerForegroundService.onTogglePauseRequested = null
+        TimerForegroundService.onResetRequested = null
+        super.onCleared()
+    }
+}
